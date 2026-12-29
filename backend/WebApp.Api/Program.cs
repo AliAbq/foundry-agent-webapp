@@ -93,7 +93,7 @@ if (!string.IsNullOrEmpty(tenantId))
     builder.Configuration["AzureAd:TenantId"] = tenantId;
 }
 
-const string RequiredScope = "Chat.ReadWrite";
+const string RequiredScope = "user_impersonation";
 const string ScopePolicyName = "RequireChatScope";
 
 // Add Microsoft Identity Web authentication
