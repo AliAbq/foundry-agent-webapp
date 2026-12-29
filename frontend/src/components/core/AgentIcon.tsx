@@ -1,5 +1,5 @@
 import { Avatar } from '@fluentui/react-components';
-import { Bot24Regular } from '@fluentui/react-icons';
+import pdcLogo from './PDC_Entra_Logo.png';
 
 interface AgentIconProps {
   alt?: string;
@@ -7,24 +7,32 @@ interface AgentIconProps {
   logoUrl?: string;
 }
 
-export function AgentIcon({ 
-  alt = "AI Assistant", 
+export function AgentIcon({
+  alt = "PDC-AI Assistant",
   size = 'medium',
   logoUrl
 }: AgentIconProps) {
-  const sizeMap: Record<string, number> = {
+  const sizeMap = {
     small: 32,
     medium: 40,
     large: 48,
-  };
+  } as const;
 
   return (
     <Avatar
       aria-label={alt}
-      image={logoUrl ? { src: logoUrl } : undefined}
-      icon={!logoUrl ? <Bot24Regular /> : undefined}
-      size={sizeMap[size] as 16 | 20 | 24 | 28 | 32 | 36 | 40 | 48 | 56 | 64 | 72 | 96 | 120 | 128}
-      color="brand"
+      image={{
+        src: logoUrl || pdcLogo,
+        style: {
+          objectFit: 'contain',
+          padding: '4px',
+        },
+      }}
+      size={sizeMap[size]}
+      style={{
+        backgroundColor: '#FFFFFF',
+        border: '1px solid #95C13D',
+      }}
     />
   );
 }
