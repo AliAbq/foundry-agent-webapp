@@ -10,7 +10,6 @@ interface AgentIconProps {
 export function AgentIcon({
   alt = "PDC-AI Assistant",
   size = 'medium',
-  logoUrl
 }: AgentIconProps) {
   const sizeMap = {
     small: 32,
@@ -22,7 +21,7 @@ export function AgentIcon({
     <Avatar
       aria-label={alt}
       image={{
-        src: logoUrl || pdcLogo,
+        src: pdcLogo,
         style: {
           objectFit: 'contain',
           padding: '4px',
