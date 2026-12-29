@@ -359,9 +359,12 @@ app.MapGet("/api/agent", async (
     }
     catch (Exception ex)
     {
+        var logger = app.Services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "PDC-AI Agent metadata request failed");
+
         var errorResponse = ErrorResponseFactory.CreateFromException(
-            ex, 
-            500, 
+            ex,
+            500,
             environment.IsDevelopment());
         
         return Results.Problem(
