@@ -1,4 +1,3 @@
-import { Avatar } from '@fluentui/react-components';
 import pdcLogo from './PDC_Entra_Logo.png';
 
 interface AgentIconProps {
@@ -12,25 +11,26 @@ export function AgentIcon({
   size = 'medium',
 }: AgentIconProps) {
   const sizeMap = {
-    small: 32,
-    medium: 40,
-    large: 48,
+    small: 40,
+    medium: 80,
+    large: 180,
   } as const;
 
   return (
-    <Avatar
-      aria-label={alt}
-      image={{
-        src: pdcLogo,
-        style: {
-          objectFit: 'contain',
-          padding: '4px',
-        },
-      }}
-      size={sizeMap[size]}
+    <img
+      src={pdcLogo}
+      alt={alt}
       style={{
-        backgroundColor: '#FFFFFF',
-        border: '1px solid #95C13D',
+        width: sizeMap[size],
+        height: 'auto',
+        maxWidth: '100%',
+        objectFit: 'contain',
+        background: 'transparent',
+        border: 'none',
+        borderRadius: 0,
+        boxShadow: 'none',
+        display: 'block',
+        margin: '0 auto',
       }}
     />
   );
