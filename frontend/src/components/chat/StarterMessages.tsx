@@ -1,4 +1,3 @@
-
 import type { ReactNode } from 'react';
 import { AgentIcon } from '../core/AgentIcon';
 import styles from './StarterMessages.module.css';
@@ -129,12 +128,6 @@ export const StarterMessages = ({
             logoUrl={agentLogo}
           />
         </div>
-
-        {/* Welcome title */}
-
-        <h1 className={styles.welcome}>
-          Welcome to PDC-AI
-        </h1>
 
         {/* English welcome message */}
 
