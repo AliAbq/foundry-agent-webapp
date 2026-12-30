@@ -1,3 +1,4 @@
+
 import pdcLogo from './PDC_Entra_Logo.png';
 
 interface AgentIconProps {
@@ -13,25 +14,37 @@ export function AgentIcon({
   const sizeMap = {
     small: 40,
     medium: 80,
-    large: 180,
+    large: 360,
   } as const;
 
   return (
-    <img
-      src={pdcLogo}
-      alt={alt}
+    <div
       style={{
         width: sizeMap[size],
-        height: 'auto',
+        height: size === 'large' ? 100 : 'auto',
         maxWidth: '100%',
-        objectFit: 'contain',
-        background: 'transparent',
-        border: 'none',
-        borderRadius: 0,
-        boxShadow: 'none',
-        display: 'block',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
         margin: '0 auto',
+        flexShrink: 0,
       }}
-    />
+    >
+      <img
+        src={pdcLogo}
+        alt={alt}
+        style={{
+          width: '100%',
+          height: 'auto',
+          objectFit: 'contain',
+          background: 'transparent',
+          border: 'none',
+          borderRadius: 0,
+          boxShadow: 'none',
+          display: 'block',
+        }}
+      />
+    </div>
   );
 }
