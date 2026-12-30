@@ -1,9 +1,6 @@
-import React, { useCallback, useState, useRef, useMemo, useEffect } from 'react';
+
+import React, { useState, useMemo } from 'react';
 import {
-  Drawer,
-  DrawerHeader,
-  DrawerHeaderTitle,
-  DrawerBody,
   Button,
   Spinner,
   Text,
@@ -19,6 +16,7 @@ import {
   DismissCircle24Regular,
 } from '@fluentui/react-icons';
 import type { ConversationSummary } from '../types/appState';
+import pdcLogo from './core/PDC_Entra_Logo.png';
 
 interface ConversationSidebarProps {
   isOpen: boolean;
@@ -34,107 +32,194 @@ interface ConversationSidebarProps {
 }
 
 const useStyles = makeStyles({
-  drawer: {
-    width: '320px',
-  },
-  newChatButton: {
-    width: '100%',
-    marginBottom: tokens.spacingVerticalM,
-  },
-  conversationList: {
+  sidebar: {
+    width: '290px',
+    flexShrink: 0,
+    height: '100%',
     display: 'flex',
     flexDirection: 'column',
-    gap: tokens.spacingVerticalXS,
+    boxSizing: 'border-box',
+    backgroundColor: tokens.colorNeutralBackground2,
+    borderRight: `1px solid ${tokens.colorNeutralStroke1}`,
+    padding: '16px',
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 10,
+
+    '@media (max-width: 768px)': {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+      width: 'min(290px, 90vw)',
+      boxShadow: tokens.shadow16,
+    },
   },
+
+  header: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+  },
+
+  logo: {
+    width: '110px',
+    height: '48px',
+    objectFit: 'contain',
+  },
+
+  subtitle: {
+    fontSize: '11px',
+    color: tokens.colorNeutralForeground3,
+    lineHeight: '1.5',
+    marginBottom: '18px',
+  },
+
+  newChatButton: {
+    width: '100%',
+    minHeight: '42px',
+    marginBottom: '12px',
+    borderRadius: '8px',
+  },
+
+  searchBox: {
+    width: '100%',
+    marginBottom: '16px',
+  },
+
+  history: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    overflowX: 'hidden',
+  },
+
+  groupTitle: {
+    display: 'block',
+    fontSize: '11px',
+    fontWeight: 600,
+    color: tokens.colorNeutralForeground3,
+    marginTop: '16px',
+    marginBottom: '8px',
+    paddingLeft: '8px',
+  },
+
   conversationItem: {
     display: 'flex',
     alignItems: 'center',
-    padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalM}`,
-    borderRadius: tokens.borderRadiusMedium,
-    cursor: 'pointer',
-    border: 'none',
+    gap: '4px',
+    marginBottom: '4px',
+    borderRadius: '8px',
     backgroundColor: 'transparent',
-    width: '100%',
-    textAlign: 'left',
-    gap: tokens.spacingHorizontalS,
+
     '&:hover': {
       backgroundColor: tokens.colorNeutralBackground1Hover,
     },
   },
+
   conversationItemActive: {
     backgroundColor: tokens.colorNeutralBackground1Selected,
   },
-  conversationContent: {
+
+  conversationButton: {
     flex: 1,
     minWidth: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '2px',
+    border: 'none',
+    backgroundColor: 'transparent',
+    color: tokens.colorNeutralForeground1,
+    padding: '10px 8px',
+    cursor: 'pointer',
+    textAlign: 'left',
+    fontFamily: 'inherit',
+    borderRadius: '8px',
+
+    '&:focus-visible': {
+      outline: `2px solid ${tokens.colorBrandStroke1}`,
+    },
   },
+
   conversationTitle: {
+    display: 'block',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
+    fontSize: '13px',
   },
+
   conversationDate: {
-    fontSize: tokens.fontSizeBase100,
+    display: 'block',
+    fontSize: '10px',
     color: tokens.colorNeutralForeground3,
+    marginTop: '4px',
   },
+
   deleteButton: {
     flexShrink: 0,
-    opacity: 0,
-    '.conversation-item:hover &, .conversation-item:focus-within &': {
-      opacity: 1,
-    },
-    ':focus': {
-      opacity: 1,
-    },
   },
+
   emptyState: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: tokens.spacingVerticalXXL,
-    color: tokens.colorNeutralForeground3,
     textAlign: 'center',
+    padding: '24px 8px',
+    color: tokens.colorNeutralForeground3,
   },
-  spinnerContainer: {
-    display: 'flex',
-    justifyContent: 'center',
-    padding: tokens.spacingVerticalXXL,
-  },
+
   loadMoreButton: {
     width: '100%',
-    marginTop: tokens.spacingVerticalS,
+    marginTop: '12px',
   },
-  searchBox: {
-    marginBottom: tokens.spacingVerticalS,
-  },
-  noResults: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: tokens.spacingVerticalL,
-    color: tokens.colorNeutralForeground3,
+
+  footer: {
+    borderTop: `1px solid ${tokens.colorNeutralStroke1}`,
+    paddingTop: '14px',
+    marginTop: '12px',
     textAlign: 'center',
+  },
+
+  footerTitle: {
+    display: 'block',
+    fontSize: '12px',
+    fontWeight: 600,
+    color: tokens.colorBrandForeground1,
+  },
+
+  developer: {
+    display: 'block',
+    fontSize: '10px',
+    marginTop: '4px',
+    color: tokens.colorNeutralForeground3,
   },
 });
 
-function formatDate(timestamp: number): string {
-  const date = new Date(timestamp * 1000); // Backend sends Unix seconds
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+function getDateGroup(timestamp: number): string {
+  const date = new Date(timestamp * 1000);
+  const today = new Date();
 
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return `${diffDays} days ago`;
-  return date.toLocaleDateString();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) {
+    return 'Today';
+  }
+
+  if (date.toDateString() === yesterday.toDateString()) {
+    return 'Yesterday';
+  }
+
+  const sevenDaysAgo = new Date(today);
+  sevenDaysAgo.setHours(0, 0, 0, 0);
+  sevenDaysAgo.setDate(today.getDate() - 6);
+
+  if (date >= sevenDaysAgo) {
+    return 'Previous 7 Days';
+  }
+
+  return 'Older Conversations';
 }
 
-export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
+export const ConversationSidebar: React.FC<
+  ConversationSidebarProps
+> = ({
   isOpen,
   onOpenChange,
   conversations,
@@ -148,175 +233,203 @@ export const ConversationSidebar: React.FC<ConversationSidebarProps> = ({
 }) => {
   const styles = useStyles();
   const [searchQuery, setSearchQuery] = useState('');
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [debouncedQuery, setDebouncedQuery] = useState('');
 
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+  const groupedConversations = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    const filtered = conversations
+      .filter(conversation =>
+        !query ||
+        (conversation.title || 'Untitled')
+          .toLowerCase()
+          .includes(query)
+      )
+      .sort((a, b) => b.createdAt - a.createdAt);
+
+    const groups: Record<string, ConversationSummary[]> = {
+      'Today': [],
+      'Yesterday': [],
+      'Previous 7 Days': [],
+      'Older Conversations': [],
     };
-  }, []);
 
-  const handleSearchChange = useCallback((_: React.ChangeEvent<HTMLInputElement>, data: { value: string }) => {
-    setSearchQuery(data.value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      setDebouncedQuery(data.value);
-    }, 300);
-  }, []);
+    filtered.forEach(conversation => {
+      const group = getDateGroup(conversation.createdAt);
+      groups[group].push(conversation);
+    });
 
-  const handleClearSearch = useCallback(() => {
-    setSearchQuery('');
-    setDebouncedQuery('');
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-  }, []);
+    return groups;
+  }, [conversations, searchQuery]);
 
-  const filteredConversations = useMemo(() => {
-    if (!debouncedQuery.trim()) return conversations;
-    const query = debouncedQuery.toLowerCase();
-    return conversations.filter(c => c.title?.toLowerCase().includes(query));
-  }, [conversations, debouncedQuery]);
+  const hasResults = Object.values(groupedConversations)
+    .some(group => group.length > 0);
 
-  const handleDelete = useCallback(
-    (e: React.MouseEvent, conversationId: string) => {
-      e.stopPropagation();
-      onDeleteConversation(conversationId);
-    },
-    [onDeleteConversation]
-  );
+  if (!isOpen) return null;
 
   return (
-    <Drawer
-      open={isOpen}
-      onOpenChange={(_, { open }) => onOpenChange(open)}
-      position="start"
-      className={styles.drawer}
+    <aside
+      className={styles.sidebar}
+      aria-label="Conversation history"
     >
-      <DrawerHeader>
-        <DrawerHeaderTitle
-          action={
-            <Button
-              appearance="subtle"
-              aria-label="Close sidebar"
-              icon={<Dismiss24Regular />}
-              onClick={() => onOpenChange(false)}
-            />
-          }
-        >
-          Conversations
-        </DrawerHeaderTitle>
-      </DrawerHeader>
+      <div className={styles.header}>
+        <img
+          src={pdcLogo}
+          alt="PDC"
+          className={styles.logo}
+        />
 
-      <DrawerBody>
         <Button
-          appearance="primary"
-          icon={<ChatAdd24Regular />}
-          className={styles.newChatButton}
-          onClick={() => {
-            onNewChat();
+          appearance="subtle"
+          icon={<Dismiss24Regular />}
+          aria-label="Close sidebar"
+          onClick={() => onOpenChange(false)}
+        />
+      </div>
+
+      <Text className={styles.subtitle}>
+        Southern Region Project Management
+      </Text>
+
+      <Button
+        appearance="primary"
+        icon={<ChatAdd24Regular />}
+        className={styles.newChatButton}
+        onClick={() => {
+          setSearchQuery('');
+          onNewChat();
+
+          if (window.innerWidth <= 768) {
             onOpenChange(false);
-          }}
-        >
-          New Chat
-        </Button>
+          }
+        }}
+      >
+        New Chat | محادثة جديدة
+      </Button>
 
-        {conversations.length > 0 && (
-          <Input
-            className={styles.searchBox}
-            placeholder="Search conversations..."
-            value={searchQuery}
-            onChange={handleSearchChange}
-            contentBefore={<Search24Regular />}
-            contentAfter={
-              searchQuery ? (
-                <Button
-                  appearance="transparent"
-                  icon={<DismissCircle24Regular />}
-                  size="small"
-                  aria-label="Clear search"
-                  onClick={handleClearSearch}
-                />
-              ) : undefined
-            }
-            aria-label="Search conversations"
-          />
-        )}
+      <Input
+        className={styles.searchBox}
+        placeholder="Search conversations..."
+        aria-label="Search conversations"
+        value={searchQuery}
+        onChange={(_, data) => setSearchQuery(data.value)}
+        contentBefore={<Search24Regular />}
+        contentAfter={
+          searchQuery ? (
+            <Button
+              appearance="transparent"
+              size="small"
+              icon={<DismissCircle24Regular />}
+              aria-label="Clear search"
+              onClick={() => setSearchQuery('')}
+            />
+          ) : undefined
+        }
+      />
 
+      <div className={styles.history}>
         {isLoading && conversations.length === 0 ? (
-          <div className={styles.spinnerContainer}>
-            <Spinner size="small" label="Loading conversations..." />
-          </div>
-        ) : conversations.length === 0 ? (
+          <Spinner
+            size="small"
+            label="Loading conversations..."
+          />
+        ) : !hasResults ? (
           <div className={styles.emptyState}>
-            <Text>No conversations yet</Text>
-            <Text size={200}>Start a new chat to begin</Text>
-          </div>
-        ) : filteredConversations.length === 0 ? (
-          <div className={styles.noResults}>
-            <Text>No conversations match</Text>
-            <Text size={200}>Try a different search term</Text>
+            <Text>
+              {searchQuery
+                ? 'No matching conversations'
+                : 'No conversations yet'}
+            </Text>
           </div>
         ) : (
-          <>
-            <div className={styles.conversationList} role="list">
-              {filteredConversations.map((conversation) => (
-                <div
-                  key={conversation.id}
-                  className={`conversation-item ${styles.conversationItem} ${
-                    conversation.id === currentConversationId
-                      ? styles.conversationItemActive
-                      : ''
-                  }`}
-                  role="listitem"
-                  onClick={() => {
-                    onSelectConversation(conversation.id);
-                    onOpenChange(false);
-                  }}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectConversation(conversation.id);
-                      onOpenChange(false);
-                    }
-                  }}
-                >
-                  <div className={styles.conversationContent}>
-                    <Text
-                      weight="semibold"
-                      size={300}
-                      className={styles.conversationTitle}
+          Object.entries(groupedConversations).map(
+            ([groupName, items]) =>
+              items.length > 0 && (
+                <section key={groupName}>
+                  <Text className={styles.groupTitle}>
+                    {groupName.toUpperCase()}
+                  </Text>
+
+                  {items.map(conversation => (
+                    <div
+                      key={conversation.id}
+                      className={`${styles.conversationItem} ${
+                        conversation.id === currentConversationId
+                          ? styles.conversationItemActive
+                          : ''
+                      }`}
                     >
-                      {conversation.title || 'Untitled'}
-                    </Text>
-                    <Text className={styles.conversationDate}>
-                      {formatDate(conversation.createdAt)}
-                    </Text>
-                  </div>
-                  <Button
-                    appearance="subtle"
-                    icon={<Delete24Regular />}
-                    size="small"
-                    className={styles.deleteButton}
-                    aria-label={`Delete conversation: ${conversation.title || 'Untitled'}`}
-                    onClick={(e) => handleDelete(e, conversation.id)}
-                  />
-                </div>
-              ))}
-            </div>
-            {hasMore && (
-              <Button
-                appearance="subtle"
-                className={styles.loadMoreButton}
-                onClick={onLoadMore}
-                disabled={isLoading}
-              >
-                {isLoading ? 'Loading...' : 'Load more conversations'}
-              </Button>
-            )}
-          </>
+                      <button
+                        type="button"
+                        className={styles.conversationButton}
+                        title={conversation.title || 'Untitled'}
+                        aria-current={
+                          conversation.id === currentConversationId
+                            ? 'true'
+                            : undefined
+                        }
+                        onClick={() => {
+                          onSelectConversation(conversation.id);
+
+                          if (window.innerWidth <= 768) {
+                            onOpenChange(false);
+                          }
+                        }}
+                      >
+                        <span className={styles.conversationTitle}>
+                          {conversation.title || 'Untitled'}
+                        </span>
+
+                        <span className={styles.conversationDate}>
+                          {new Date(
+                            conversation.createdAt * 1000
+                          ).toLocaleDateString()}
+                        </span>
+                      </button>
+
+                      <Button
+                        appearance="subtle"
+                        size="small"
+                        icon={<Delete24Regular />}
+                        className={styles.deleteButton}
+                        aria-label={`Delete ${conversation.title || 'conversation'}`}
+                        onClick={() => {
+                          const confirmed = window.confirm(
+                            'Delete this conversation?\nهل تريد حذف هذه المحادثة؟'
+                          );
+
+                          if (confirmed) {
+                            onDeleteConversation(conversation.id);
+                          }
+                        }}
+                      />
+                    </div>
+                  ))}
+                </section>
+              )
+          )
         )}
-      </DrawerBody>
-    </Drawer>
+
+        {hasMore && (
+          <Button
+            appearance="subtle"
+            className={styles.loadMoreButton}
+            disabled={isLoading}
+            onClick={onLoadMore}
+          >
+            {isLoading ? 'Loading...' : 'Load more conversations'}
+          </Button>
+        )}
+      </div>
+
+      <div className={styles.footer}>
+        <Text className={styles.footerTitle}>
+          PDC-AI
+        </Text>
+
+        <Text className={styles.developer}>
+          Developed by Ali Abdulkhaliq
+        </Text>
+      </div>
+    </aside>
   );
 };
