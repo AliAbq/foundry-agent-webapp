@@ -14,6 +14,8 @@ import { CitationMarker } from '../chat/CitationMarker';
 import { parseContentWithCitations } from '../../utils/citationParser';
 import type { IAnnotation } from '../../types/chat';
 import styles from './Markdown.module.css';
+import { InteractiveReport } from '../chat/InteractiveReport';
+import type { InteractiveReportData } from '../chat/InteractiveReport';
 
 interface MarkdownProps {
   content: string;
@@ -236,9 +238,71 @@ const rehypeSanitizeConfig = [
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ] as [typeof rehypeSanitize, any];
 
+// Validate model-generated data before rendering a report.
+function parseInteractiveReport(raw: string): InteractiveReportData | null {
+  if (raw.length > 100000) return null;
+  const isRecord = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v);
+  const isText = (v: unknown): v is string =>
+    typeof v === 'string' && v.length <= 2000;
+  const isPercent = (v: unknown): v is number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!isRecord(value) || !isText(value.title) || !value.title.trim()) return null;
+    const result: InteractiveReportData = { title: value.title };
+    for (const key of ['division', 'date', 'source'] as const) {
+      const field = value[key];
+      if (field !== undefined) {
+        if (!isText(field)) return null;
+        result[key] = field;
+      }
+    }
+    if (value.metrics !== undefined) {
+      if (!Array.isArray(value.metrics) || value.metrics.length > 30) return null;
+      result.metrics = [];
+      for (const item of value.metrics) {
+        if (!isRecord(item) || !isText(item.label)) return null;
+        const metricValue = item.value;
+        if (!(isText(metricValue) || (typeof metricValue === 'number' && Number.isFinite(metricValue)))) return null;
+        const unit = item.unit;
+        if (unit !== undefined && !isText(unit)) return null;
+        result.metrics.push({ label: item.label, value: metricValue, ...(typeof unit === 'string' ? { unit } : {}) });
+      }
+    }
+    if (value.activities !== undefined) {
+      if (!Array.isArray(value.activities) || value.activities.length > 100) return null;
+      result.activities = [];
+      for (const item of value.activities) {
+        if (!isRecord(item) || !isText(item.name) || !isPercent(item.planned) || !isPercent(item.actual)) return null;
+        result.activities.push({ name: item.name, planned: item.planned, actual: item.actual });
+      }
+    }
+    return result.metrics?.length || result.activities?.length ? result : null;
+  } catch {
+    return null;
+  }
+}
+
+// Intercept only the dedicated fenced report format; preserve ordinary code.
+const ReportPre: Components['pre'] = ({ node, children, ...props }) => {
+  const code = node?.children[0];
+  if (code?.type === 'element' && code.tagName === 'code') {
+    const classes = code.properties.className;
+    if (Array.isArray(classes) && classes.includes('language-pdc_report')) {
+      const raw = code.children.map(child => child.type === 'text' ? child.value : '').join('');
+      const report = parseInteractiveReport(raw);
+      if (report) return <InteractiveReport data={report} />;
+      return <div role="status">بيانات التقرير غير مكتملة أو غير صالحة للعرض.</div>;
+    }
+  }
+  return <pre {...props}>{children}</pre>;
+};
+
 // Shared base components (without paragraph - that varies)
 const baseComponents = {
   code: CodeBlock,
+  pre: ReportPre,
   a: Link,
   img: Image,
   ul: UnorderedList,
