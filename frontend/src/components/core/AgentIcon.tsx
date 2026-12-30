@@ -14,14 +14,14 @@ export function AgentIcon({
   const sizeMap = {
     small: 40,
     medium: 80,
-    large: 360,
+    large: 240,
   } as const;
 
   return (
     <div
       style={{
         width: sizeMap[size],
-        height: size === 'large' ? 100 : 'auto',
+        height: size === 'large' ? 80 : 'auto',
         maxWidth: '100%',
         display: 'flex',
         alignItems: 'center',
