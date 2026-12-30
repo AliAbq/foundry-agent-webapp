@@ -1,452 +1,435 @@
 
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { ChatInterface } from './ChatInterface';
-import { ConversationSidebar } from './ConversationSidebar';
-import { SettingsPanel } from './core/SettingsPanel';
-import { useAppState } from '../hooks/useAppState';
-import { useAuth } from '../hooks/useAuth';
-import { ChatService } from '../services/chatService';
-import { useAppContext } from '../contexts/AppContext';
-import { exportAsMarkdown, downloadMarkdown } from '../utils/exportConversation';
-import { trackFeedback } from '../services/telemetry';
-import type { IChatItem } from '../types/chat';
-import styles from './AgentChat.module.css';
+import React, { useState, useMemo } from 'react';
+import {
+  Button,
+  Spinner,
+  Text,
+  Input,
+  makeStyles,
+  tokens,
+} from '@fluentui/react-components';
+import {
+  Dismiss24Regular,
+  ChatAdd24Regular,
+  Delete24Regular,
+  Search24Regular,
+  DismissCircle24Regular,
+} from '@fluentui/react-icons';
+import type { ConversationSummary } from '../types/appState';
+import pdcLogo from './core/PDC_Entra_Logo.png';
 
-interface AgentChatProps {
-  agentId: string;
-  agentName: string;
-  agentDescription?: string;
-  agentLogo?: string;
-  starterPrompts?: string[];
+interface ConversationSidebarProps {
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+  conversations: ConversationSummary[];
+  isLoading: boolean;
+  hasMore: boolean;
+  currentConversationId: string | null;
+  onSelectConversation: (conversationId: string) => void;
+  onNewChat: () => void;
+  onDeleteConversation: (conversationId: string) => void;
+  onLoadMore: () => void;
 }
 
-export const AgentChat: React.FC<AgentChatProps> = ({
-  agentName,
-  agentDescription,
-  agentLogo,
-  starterPrompts,
+const useStyles = makeStyles({
+  sidebar: {
+    width: '290px',
+    flexShrink: 0,
+    height: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    boxSizing: 'border-box',
+    backgroundColor: tokens.colorNeutralBackground2,
+    borderRight: `1px solid ${tokens.colorNeutralStroke1}`,
+    padding: '16px',
+    overflow: 'hidden',
+    position: 'relative',
+    zIndex: 10,
+
+    '@media (max-width: 768px)': {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+      width: 'min(290px, 90vw)',
+      boxShadow: tokens.shadow16,
+    },
+  },
+
+  header: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '8px',
+  },
+
+  logo: {
+    width: '110px',
+    height: '48px',
+    objectFit: 'contain',
+  },
+
+  subtitle: {
+    fontSize: '11px',
+    color: tokens.colorNeutralForeground3,
+    lineHeight: '1.5',
+    marginBottom: '18px',
+  },
+
+  newChatButton: {
+    width: '100%',
+    minHeight: '42px',
+    marginBottom: '12px',
+    borderRadius: '8px',
+  },
+
+  searchBox: {
+    width: '100%',
+    marginBottom: '16px',
+  },
+
+  history: {
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    overflowX: 'hidden',
+  },
+
+  groupTitle: {
+    display: 'block',
+    fontSize: '11px',
+    fontWeight: 600,
+    color: tokens.colorNeutralForeground3,
+    marginTop: '16px',
+    marginBottom: '8px',
+    paddingLeft: '8px',
+  },
+
+  conversationItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '4px',
+    marginBottom: '4px',
+    borderRadius: '8px',
+    backgroundColor: 'transparent',
+
+    '&:hover': {
+      backgroundColor: tokens.colorNeutralBackground1Hover,
+    },
+  },
+
+  conversationItemActive: {
+    backgroundColor: tokens.colorNeutralBackground1Selected,
+  },
+
+  conversationButton: {
+    flex: 1,
+    minWidth: 0,
+    border: 'none',
+    backgroundColor: 'transparent',
+    color: tokens.colorNeutralForeground1,
+    padding: '10px 8px',
+    cursor: 'pointer',
+    textAlign: 'left',
+    fontFamily: 'inherit',
+    borderRadius: '8px',
+
+    '&:focus-visible': {
+      outline: `2px solid ${tokens.colorBrandStroke1}`,
+    },
+  },
+
+  conversationTitle: {
+    display: 'block',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    fontSize: '13px',
+  },
+
+  conversationDate: {
+    display: 'block',
+    fontSize: '10px',
+    color: tokens.colorNeutralForeground3,
+    marginTop: '4px',
+  },
+
+  deleteButton: {
+    flexShrink: 0,
+  },
+
+  emptyState: {
+    textAlign: 'center',
+    padding: '24px 8px',
+    color: tokens.colorNeutralForeground3,
+  },
+
+  loadMoreButton: {
+    width: '100%',
+    marginTop: '12px',
+  },
+
+  footer: {
+    borderTop: `1px solid ${tokens.colorNeutralStroke1}`,
+    paddingTop: '14px',
+    marginTop: '12px',
+    textAlign: 'center',
+  },
+
+  footerTitle: {
+    display: 'block',
+    fontSize: '12px',
+    fontWeight: 600,
+    color: tokens.colorBrandForeground1,
+  },
+
+  developer: {
+    display: 'block',
+    fontSize: '10px',
+    marginTop: '4px',
+    color: tokens.colorNeutralForeground3,
+  },
+});
+
+function getDateGroup(timestamp: number): string {
+  const date = new Date(timestamp * 1000);
+  const today = new Date();
+
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) {
+    return 'Today';
+  }
+
+  if (date.toDateString() === yesterday.toDateString()) {
+    return 'Yesterday';
+  }
+
+  const sevenDaysAgo = new Date(today);
+  sevenDaysAgo.setHours(0, 0, 0, 0);
+  sevenDaysAgo.setDate(today.getDate() - 6);
+
+  if (date >= sevenDaysAgo) {
+    return 'Previous 7 Days';
+  }
+
+  return 'Older Conversations';
+}
+
+export const ConversationSidebar: React.FC<
+  ConversationSidebarProps
+> = ({
+  isOpen,
+  onOpenChange,
+  conversations,
+  isLoading,
+  hasMore,
+  currentConversationId,
+  onSelectConversation,
+  onNewChat,
+  onDeleteConversation,
+  onLoadMore,
 }) => {
-  const { chat, state } = useAppState();
-  const { dispatch } = useAppContext();
-  const { getAccessToken } = useAuth();
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const styles = useStyles();
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Create service instances
-  const apiUrl = import.meta.env.VITE_API_URL || '/api';
+  const groupedConversations = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
 
-  const chatService = useMemo(() => {
-    return new ChatService(apiUrl, getAccessToken, dispatch);
-  }, [apiUrl, getAccessToken, dispatch]);
+    const filtered = conversations
+      .filter(conversation =>
+        !query ||
+        (conversation.title || 'Untitled')
+          .toLowerCase()
+          .includes(query)
+      )
+      .sort((a, b) => b.createdAt - a.createdAt);
 
-  const handleSendMessage = async (text: string, files?: File[]) => {
-    if (chat.status === 'streaming' || chat.status === 'sending') {
-      dispatch({ type: 'CHAT_QUEUE_MESSAGE', text, files });
-      return;
-    }
+    const groups: Record<string, ConversationSummary[]> = {
+      'Today': [],
+      'Yesterday': [],
+      'Previous 7 Days': [],
+      'Older Conversations': [],
+    };
 
-    await chatService.sendMessage(
-      text,
-      chat.currentConversationId,
-      files
-    );
-  };
-
-  // Drain the queue when the stream completes
-  const pendingRef = useRef(chat.pendingMessages);
-  pendingRef.current = chat.pendingMessages;
-
-  useEffect(() => {
-    if (chat.status === 'idle' && pendingRef.current.length > 0) {
-      const combinedText = pendingRef.current
-        .map(m => m.text)
-        .join('\n\n');
-
-      const combinedFiles = pendingRef.current
-        .flatMap(m => m.files || []);
-
-      dispatch({ type: 'CHAT_CLEAR_QUEUE' });
-
-      chatService.sendMessage(
-        combinedText,
-        chat.currentConversationId,
-        combinedFiles.length > 0 ? combinedFiles : undefined
-      );
-    }
-  }, [
-    chat.status,
-    chat.currentConversationId,
-    chatService,
-    dispatch,
-  ]);
-
-  const handleDequeueMessage = (index: number) => {
-    dispatch({ type: 'CHAT_DEQUEUE_MESSAGE', index });
-  };
-
-  const handleClearError = () => {
-    chatService.clearError();
-  };
-
-  const handleNewChat = () => {
-    chatService.cancelStream();
-    chatService.clearChat();
-  };
-
-  const handleCancelStream = () => {
-    chatService.cancelStream();
-  };
-
-  const handleRecoveredInputConsumed = () => {
-    dispatch({ type: 'CHAT_CONSUMED_RECOVERED_INPUT' });
-  };
-
-  const handleRegenerate = useCallback(() => {
-    chatService.cancelStream();
-    dispatch({ type: 'CHAT_REGENERATE' });
-  }, [chatService, dispatch]);
-
-  const handleEditMessage = useCallback(
-    (messageId: string, newText: string) => {
-      dispatch({
-        type: 'CHAT_EDIT_MESSAGE',
-        messageId,
-        newText,
-      });
-    },
-    [dispatch]
-  );
-
-  const handleFeedback = useCallback(
-    (messageId: string, rating: 'positive' | 'negative') => {
-      trackFeedback(
-        messageId,
-        chat.currentConversationId,
-        rating
-      );
-    },
-    [chat.currentConversationId]
-  );
-
-  const handleCancelEdit = useCallback(() => {
-    dispatch({ type: 'CHAT_CANCEL_EDIT' });
-  }, [dispatch]);
-
-  const handleDownloadFile = useCallback(
-    async (
-      fileId: string,
-      fileName: string,
-      containerId?: string
-    ) => {
-      try {
-        await chatService.downloadFile(
-          fileId,
-          fileName,
-          containerId
-        );
-      } catch (err) {
-        dispatch({
-          type: 'CHAT_ERROR',
-          error: {
-            code: 'NETWORK',
-            message: `Failed to download ${fileName}: ${
-              err instanceof Error
-                ? err.message
-                : 'Unknown error'
-            }`,
-            recoverable: true,
-          },
-        });
-      }
-    },
-    [chatService, dispatch]
-  );
-
-  // Auto-send regenerated or edited messages
-  useEffect(() => {
-    if (
-      chat.regenerateText?.trim() &&
-      chat.status === 'idle'
-    ) {
-      const text = chat.regenerateText;
-
-      dispatch({ type: 'CHAT_CONSUMED_REGENERATE' });
-
-      chatService.sendMessage(
-        text,
-        chat.currentConversationId
-      );
-    }
-  }, [
-    chat.regenerateText,
-    chat.status,
-    chat.currentConversationId,
-    chatService,
-    dispatch,
-  ]);
-
-  const handleMcpApproval = async (
-    approvalRequestId: string,
-    approved: boolean,
-    previousResponseId: string,
-    conversationId: string
-  ) => {
-    dispatch({
-      type: 'CHAT_MCP_APPROVAL_RESOLVED',
-      approvalRequestId,
-      resolved: approved ? 'approved' : 'rejected',
+    filtered.forEach(conversation => {
+      const group = getDateGroup(conversation.createdAt);
+      groups[group].push(conversation);
     });
 
-    try {
-      await chatService.sendMcpApproval(
-        approvalRequestId,
-        approved,
-        previousResponseId,
-        conversationId
-      );
-    } catch {
-      dispatch({
-        type: 'CHAT_MCP_APPROVAL_RESOLVED',
-        approvalRequestId,
-        resolved: undefined,
-      });
-    }
-  };
+    return groups;
+  }, [conversations, searchQuery]);
 
-  // Export conversation
-  const handleExportConversation = useCallback(() => {
-    const md = exportAsMarkdown(
-      chat.messages,
-      agentName
-    );
+  const hasResults = Object.values(groupedConversations)
+    .some(group => group.length > 0);
 
-    downloadMarkdown(md);
-  }, [chat.messages, agentName]);
-
-  // Open and close PDC conversation sidebar
-  const handleToggleSidebar = useCallback(async () => {
-    const willOpen = !state.conversations.sidebarOpen;
-
-    dispatch({ type: 'CONVERSATIONS_TOGGLE_SIDEBAR' });
-
-    if (willOpen) {
-      dispatch({ type: 'CONVERSATIONS_LOADING' });
-
-      try {
-        const result =
-          await chatService.listConversations();
-
-        dispatch({
-          type: 'CONVERSATIONS_SET_LIST',
-          conversations: result.conversations,
-          hasMore: result.hasMore,
-        });
-      } catch (error) {
-        console.error(
-          'Failed to load conversations:',
-          error
-        );
-
-        dispatch({
-          type: 'CONVERSATIONS_SET_LIST',
-          conversations: [],
-          hasMore: false,
-        });
-      }
-    }
-  }, [
-    state.conversations.sidebarOpen,
-    dispatch,
-    chatService,
-  ]);
-
-  const handleSidebarOpenChange = useCallback(
-    (open: boolean) => {
-      if (!open && state.conversations.sidebarOpen) {
-        dispatch({
-          type: 'CONVERSATIONS_TOGGLE_SIDEBAR',
-        });
-      }
-    },
-    [state.conversations.sidebarOpen, dispatch]
-  );
-
-  // Load more conversation history
-  const handleLoadMoreConversations = useCallback(
-    async () => {
-      dispatch({ type: 'CONVERSATIONS_LOADING' });
-
-      try {
-        const currentCount =
-          state.conversations.list.length;
-
-        const result =
-          await chatService.listConversations(
-            currentCount + 20
-          );
-
-        const newItems =
-          result.conversations.slice(currentCount);
-
-        const hasMore =
-          newItems.length > 0 && result.hasMore;
-
-        dispatch({
-          type: 'CONVERSATIONS_SET_LIST',
-          conversations: newItems,
-          hasMore,
-          append: true,
-        });
-      } catch (error) {
-        console.error(
-          'Failed to load more conversations:',
-          error
-        );
-
-        dispatch({
-          type: 'CONVERSATIONS_LOADING_DONE',
-        });
-      }
-    },
-    [
-      state.conversations.list.length,
-      dispatch,
-      chatService,
-    ]
-  );
-
-  // Select a previous conversation
-  const handleSelectConversation = useCallback(
-    async (conversationId: string) => {
-      try {
-        chatService.cancelStream();
-
-        const messages =
-          await chatService.getConversationMessages(
-            conversationId
-          );
-
-        const chatItems: IChatItem[] = messages
-          .filter(
-            msg =>
-              msg.role === 'user' ||
-              msg.role === 'assistant'
-          )
-          .map((msg, index) => ({
-            id: `${conversationId}-${index}`,
-            role: msg.role as 'user' | 'assistant',
-            content: msg.content,
-            more: {
-              time: new Date().toISOString(),
-            },
-          }));
-
-        dispatch({
-          type: 'CHAT_LOAD_CONVERSATION',
-          conversationId,
-          messages: chatItems,
-        });
-      } catch (error) {
-        console.error(
-          'Failed to load conversation:',
-          error
-        );
-      }
-    },
-    [chatService, dispatch]
-  );
-
-  // Delete conversation
-  const handleDeleteConversation = useCallback(
-    async (conversationId: string) => {
-      dispatch({
-        type: 'CONVERSATIONS_REMOVE',
-        conversationId,
-      });
-
-      if (
-        chat.currentConversationId === conversationId
-      ) {
-        chatService.clearChat();
-      }
-
-      try {
-        await chatService.deleteConversation(
-          conversationId
-        );
-      } catch (error) {
-        console.warn(
-          'Server-side conversation delete not available:',
-          error
-        );
-      }
-    },
-    [
-      chatService,
-      dispatch,
-      chat.currentConversationId,
-    ]
-  );
+  if (!isOpen) return null;
 
   return (
-    <div className={styles.content}>
+    <aside
+      className={styles.sidebar}
+      aria-label="Conversation history"
+    >
+      <div className={styles.header}>
+        <img
+          src={pdcLogo}
+          alt="PDC"
+          className={styles.logo}
+        />
 
-      {/* PDC Conversation Sidebar - Left Side */}
-      <ConversationSidebar
-        isOpen={state.conversations.sidebarOpen}
-        onOpenChange={handleSidebarOpenChange}
-        conversations={state.conversations.list}
-        isLoading={state.conversations.isLoading}
-        hasMore={state.conversations.hasMore}
-        currentConversationId={chat.currentConversationId}
-        onSelectConversation={handleSelectConversation}
-        onNewChat={handleNewChat}
-        onDeleteConversation={handleDeleteConversation}
-        onLoadMore={handleLoadMoreConversations}
-      />
-
-      {/* Main PDC-AI Chat Interface */}
-      <div className={styles.mainContent}>
-        <ChatInterface
-          messages={chat.messages}
-          status={chat.status}
-          error={chat.error}
-          streamingMessageId={chat.streamingMessageId}
-          recoveredInput={chat.recoveredInput}
-          recoveredAttachments={chat.recoveredAttachments}
-          onSendMessage={handleSendMessage}
-          onClearError={handleClearError}
-          onRecoveredInputConsumed={handleRecoveredInputConsumed}
-          onOpenSettings={() => setIsSettingsOpen(true)}
-          onNewChat={handleNewChat}
-          onCancelStream={handleCancelStream}
-          onMcpApproval={handleMcpApproval}
-          onToggleSidebar={handleToggleSidebar}
-          onExportConversation={handleExportConversation}
-          onRegenerate={handleRegenerate}
-          onEditMessage={handleEditMessage}
-          onCancelEdit={handleCancelEdit}
-          isEditing={!!chat.editSnapshot}
-          onFeedback={handleFeedback}
-          onDownloadFile={handleDownloadFile}
-          conversationId={chat.currentConversationId}
-          pendingMessages={chat.pendingMessages}
-          onDequeueMessage={handleDequeueMessage}
-          hasMessages={chat.messages.length > 0}
-          disabled={false}
-          agentName={agentName}
-          agentDescription={agentDescription}
-          agentLogo={agentLogo}
-          starterPrompts={starterPrompts}
+        <Button
+          appearance="subtle"
+          icon={<Dismiss24Regular />}
+          aria-label="Close sidebar"
+          onClick={() => onOpenChange(false)}
         />
       </div>
 
-      {/* Settings Panel */}
-      <SettingsPanel
-        isOpen={isSettingsOpen}
-        onOpenChange={setIsSettingsOpen}
-        chatService={chatService}
+      <Text className={styles.subtitle}>
+        Southern Region Project Management
+      </Text>
+
+      <Button
+        appearance="primary"
+        icon={<ChatAdd24Regular />}
+        className={styles.newChatButton}
+        onClick={() => {
+          setSearchQuery('');
+          onNewChat();
+
+          if (window.innerWidth <= 768) {
+            onOpenChange(false);
+          }
+        }}
+      >
+        New Chat | محادثة جديدة
+      </Button>
+
+      <Input
+        className={styles.searchBox}
+        placeholder="Search conversations..."
+        aria-label="Search conversations"
+        value={searchQuery}
+        onChange={(_, data) => setSearchQuery(data.value)}
+        contentBefore={<Search24Regular />}
+        contentAfter={
+          searchQuery ? (
+            <Button
+              appearance="transparent"
+              size="small"
+              icon={<DismissCircle24Regular />}
+              aria-label="Clear search"
+              onClick={() => setSearchQuery('')}
+            />
+          ) : undefined
+        }
       />
 
-    </div>
+      <div className={styles.history}>
+        {isLoading && conversations.length === 0 ? (
+          <Spinner
+            size="small"
+            label="Loading conversations..."
+          />
+        ) : !hasResults ? (
+          <div className={styles.emptyState}>
+            <Text>
+              {searchQuery
+                ? 'No matching conversations'
+                : 'No conversations yet'}
+            </Text>
+          </div>
+        ) : (
+          Object.entries(groupedConversations).map(
+            ([groupName, items]) =>
+              items.length > 0 && (
+                <section key={groupName}>
+                  <Text className={styles.groupTitle}>
+                    {groupName.toUpperCase()}
+                  </Text>
+
+                  {items.map(conversation => (
+                    <div
+                      key={conversation.id}
+                      className={`${styles.conversationItem} ${
+                        conversation.id === currentConversationId
+                          ? styles.conversationItemActive
+                          : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        className={styles.conversationButton}
+                        title={conversation.title || 'Untitled'}
+                        aria-current={
+                          conversation.id === currentConversationId
+                            ? 'true'
+                            : undefined
+                        }
+                        onClick={() => {
+                          onSelectConversation(conversation.id);
+
+                          if (window.innerWidth <= 768) {
+                            onOpenChange(false);
+                          }
+                        }}
+                      >
+                        <span className={styles.conversationTitle}>
+                          {conversation.title || 'Untitled'}
+                        </span>
+
+                        <span className={styles.conversationDate}>
+                          {new Date(
+                            conversation.createdAt * 1000
+                          ).toLocaleDateString()}
+                        </span>
+                      </button>
+
+                      <Button
+                        appearance="subtle"
+                        size="small"
+                        icon={<Delete24Regular />}
+                        className={styles.deleteButton}
+                        aria-label={`Delete ${conversation.title || 'conversation'}`}
+                        onClick={() => {
+                          const confirmed = window.confirm(
+                            'Delete this conversation?\nهل تريد حذف هذه المحادثة؟'
+                          );
+
+                          if (confirmed) {
+                            onDeleteConversation(conversation.id);
+                          }
+                        }}
+                      />
+                    </div>
+                  ))}
+                </section>
+              )
+          )
+        )}
+
+        {hasMore && (
+          <Button
+            appearance="subtle"
+            className={styles.loadMoreButton}
+            disabled={isLoading}
+            onClick={onLoadMore}
+          >
+            {isLoading ? 'Loading...' : 'Load more conversations'}
+          </Button>
+        )}
+      </div>
+
+      <div className={styles.footer}>
+        <Text className={styles.footerTitle}>
+          PDC-AI
+        </Text>
+
+        <Text className={styles.developer}>
+          Developed by Ali Abdulkhaliq
+        </Text>
+      </div>
+    </aside>
   );
 };
