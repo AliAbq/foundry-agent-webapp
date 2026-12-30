@@ -1,3 +1,4 @@
+
 import {
   AuthenticatedTemplate,
   UnauthenticatedTemplate,
@@ -14,8 +15,11 @@ import { useAuth } from "./hooks/useAuth";
 import type { IAgentMetadata } from "./types/chat";
 import "./App.css";
 
+const APP_TITLE =
+  "PDC-AI | Southern Region Project Management";
+
 function App() {
-  // Handles authentication automatically and redirects if not authenticated
+  // Handles authentication automatically
   useMsalAuthentication(InteractionType.Redirect, loginRequest);
 
   const { auth } = useAppState();
@@ -26,12 +30,13 @@ function App() {
 
   const [isLoadingAgent, setIsLoadingAgent] = useState(true);
 
+  // Set PDC corporate browser title
+  useEffect(() => {
+    document.title = APP_TITLE;
+  }, []);
+
   // Fetch agent metadata after authentication is complete
   const fetchAgentMetadata = useCallback(async () => {
-    // IMPORTANT:
-    // Do not leave isLoadingAgent=true while authentication is incomplete.
-    // Otherwise the application can remain permanently on
-    // "Preparing your session..."
     if (auth.status !== "authenticated") {
       setIsLoadingAgent(false);
       return;
@@ -61,14 +66,13 @@ function App() {
 
       setAgentMetadata(data);
 
-      // Update document title with agent name
-      document.title = data.name
-        ? `${data.name} - Azure AI Agent`
-        : "Azure AI Agent";
+      // Preserve PDC corporate browser title
+      document.title = APP_TITLE;
+
     } catch (error) {
       console.error("Error fetching agent metadata:", error);
 
-      // Fallback data keeps the UI functional if agent metadata fails
+      // Preserve existing fallback behavior
       setAgentMetadata({
         id: "fallback-agent",
         object: "agent",
@@ -82,7 +86,8 @@ function App() {
         }
       });
 
-      document.title = "Azure AI Agent";
+      document.title = APP_TITLE;
+
     } finally {
       setIsLoadingAgent(false);
     }
