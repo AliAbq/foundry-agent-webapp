@@ -1,7 +1,7 @@
 
 /* =========================================
    PDC-AI | Southern Region Project Management
-   Welcome Screen Styling
+   Optimized Welcome Screen
    ========================================= */
 
 .zeroprompt {
@@ -9,12 +9,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: 16px;
   width: 100%;
-  min-height: 100%;
-  margin-bottom: 16px;
-  padding: 16px 0;
+  min-height: 0;
+  margin-bottom: 8px;
+  padding: 8px 0;
   box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 /* Welcome content */
@@ -23,7 +24,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   max-width: 800px;
   padding: 0 16px;
@@ -37,12 +38,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 4px;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  flex-shrink: 0;
 }
 
 .logoWrapper img {
-  max-width: 180px;
-  max-height: 90px;
+  width: 100%;
+  max-width: 360px;
+  max-height: none;
+  height: auto;
   object-fit: contain;
 }
 
@@ -65,9 +71,10 @@
   font-family: "Segoe UI", Arial, sans-serif;
   font-size: 16px;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.4;
   color: var(--colorBrandForeground1);
   max-width: 700px;
+  margin: 0;
   text-align: center;
   text-wrap: balance;
 }
@@ -78,8 +85,9 @@
   font-family: "Segoe UI", Tahoma, Arial, sans-serif;
   font-size: 15px;
   font-weight: 400;
-  line-height: 1.7;
+  line-height: 1.5;
   color: var(--colorNeutralForeground2);
+  margin: 0;
   text-align: center;
   direction: rtl;
   text-wrap: balance;
@@ -93,7 +101,7 @@
   margin: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   max-width: 620px;
   box-sizing: border-box;
@@ -110,10 +118,11 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
-  min-height: 108px;
-  padding: 16px 20px;
+  height: 100%;
+  min-height: 94px;
+  padding: 10px 18px;
   box-sizing: border-box;
   background: var(--colorNeutralBackground1);
   border: 1px solid var(--colorNeutralStroke1);
@@ -155,8 +164,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   color: var(--colorBrandForeground1);
 }
 
@@ -182,16 +191,44 @@
   direction: rtl;
 }
 
+/* Compact desktop screens */
+
+@media (max-height: 800px) {
+  .zeroprompt {
+    gap: 12px;
+    padding: 4px 0;
+    margin-bottom: 4px;
+  }
+
+  .content {
+    gap: 4px;
+  }
+
+  .welcome {
+    font-size: 25px;
+  }
+
+  .promptCard {
+    min-height: 84px;
+    padding: 8px 14px;
+  }
+
+  .promptList {
+    gap: 8px;
+  }
+}
+
 /* Mobile responsive layout */
 
 @media (max-width: 600px) {
   .zeroprompt {
-    gap: 18px;
-    padding: 12px 0;
+    gap: 12px;
+    padding: 6px 0;
   }
 
   .content {
-    gap: 6px;
+    gap: 4px;
+    padding: 0 10px;
   }
 
   .welcome {
@@ -206,14 +243,18 @@
     font-size: 13px;
   }
 
+  .logoWrapper {
+    max-width: 280px;
+  }
+
   .promptList {
     gap: 8px;
     padding: 0 8px;
   }
 
   .promptCard {
-    min-height: 100px;
-    padding: 12px;
+    min-height: 88px;
+    padding: 10px;
   }
 
   .promptText {
@@ -224,9 +265,9 @@
     font-size: 12px;
   }
 
-  .logoWrapper img {
-    max-width: 150px;
-    max-height: 75px;
+  .promptIcon {
+    width: 24px;
+    height: 24px;
   }
 }
 
@@ -238,7 +279,7 @@
   }
 
   .promptCard {
-    min-height: 85px;
+    min-height: 75px;
   }
 }
 
